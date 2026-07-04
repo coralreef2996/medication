@@ -19,20 +19,38 @@ void main() async {
   // Flutterの初期設定が完了するまで待機します。
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 日付や時刻を日本語形式（yyyy/MM/ddなど）で扱えるように初期化します。
-  await initializeDateFormatting('ja_JP', null);
+  try {
+    print("DEBUG_LOG: Starting initializeDateFormatting");
+    // 日付や時刻を日本語形式（yyyy/MM/ddなど）で扱えるように初期化します。
+    await initializeDateFormatting('ja_JP', null);
+    print("DEBUG_LOG: Finished initializeDateFormatting");
+  } catch (e, stack) {
+    print("DEBUG_LOG: Error in initializeDateFormatting: $e\n$stack");
+  }
 
-  // 通知機能（プッシュ通知）の初期設定を行います。
-  await NotificationService.initialize();
+  try {
+    print("DEBUG_LOG: Starting NotificationService.initialize");
+    // 通知機能（プッシュ通知）の初期設定を行います。
+    await NotificationService.initialize();
+    print("DEBUG_LOG: Finished NotificationService.initialize");
+  } catch (e, stack) {
+    print("DEBUG_LOG: Error in NotificationService.initialize: $e\n$stack");
+  }
 
-  // アプリを画面に表示します。
-  runApp(
-    // AppState（アプリ全体のデータ管理）をアプリ内のどこからでも使えるようにします。
-    ChangeNotifierProvider(
-      create: (context) => AppState()..initialize(),
-      child: const MyApp(),
-    ),
-  );
+  try {
+    print("DEBUG_LOG: Starting runApp");
+    // アプリを画面に表示します。
+    runApp(
+      // AppState（アプリ全体のデータ管理）をアプリ内のどこからでも使えるようにします。
+      ChangeNotifierProvider(
+        create: (context) => AppState()..initialize(),
+        child: const MyApp(),
+      ),
+    );
+    print("DEBUG_LOG: Finished runApp");
+  } catch (e, stack) {
+    print("DEBUG_LOG: Error in runApp: $e\n$stack");
+  }
 }
 
 // ==========================================
@@ -385,9 +403,17 @@ class AppState extends ChangeNotifier {
 
   /// アプリ起動時にデータを準備します。
   Future<void> initialize() async {
-    await _loadData(); // スマホに保存されているデータを読み込みます
-    _generateScheduledRecords(); // 今日飲むべき薬の枠を新しく作ります
-    await NotificationService.scheduleAllNotifications(this); // 通知をスケジュール
+    try {
+      print("DEBUG_LOG: AppState.initialize started");
+      await _loadData(); // スマホに保存されているデータを読み込みます
+      print("DEBUG_LOG: AppState._loadData finished");
+      _generateScheduledRecords(); // 今日飲むべき薬の枠を新しく作ります
+      print("DEBUG_LOG: AppState._generateScheduledRecords finished");
+      await NotificationService.scheduleAllNotifications(this); // 通知をスケジュール
+      print("DEBUG_LOG: AppState.scheduleAllNotifications finished");
+    } catch (e, stack) {
+      print("DEBUG_LOG: Error in AppState.initialize: $e\n$stack");
+    }
   }
 
   /// 手動でデータを更新します。
