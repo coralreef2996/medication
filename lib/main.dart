@@ -67,9 +67,40 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false, // 画面右上の「DEBUG」ラベルを消します
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
-        ), // メインの色を青系にします
-        useMaterial3: true, // 最新のMaterialデザインを使用します
+          seedColor: const Color(0xFF003D29),
+        ),
+        useMaterial3: true,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.white,
+          foregroundColor: Color(0xFF1A1A1A),
+          elevation: 0,
+          toolbarHeight: 56.0,
+          centerTitle: true,
+          titleTextStyle: TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontSize: 20.0,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: const Color(0xFF1A1A1A),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16.0),
+            ),
+            elevation: 2,
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF1A1A1A),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16.0),
+            ),
+          ),
+        ),
       ),
       home: const LoginScreen(
         appName: '服薬管理',
@@ -337,6 +368,9 @@ class MedicationMemo {
   final DateTime dateTime; // メモを書いた日時
   final bool wasEffective; // 効果があったかどうか（はい／いいえ）
   final String memo; // 自由なテキスト（「眠くなった」など）
+  final String? sideEffect; // 服用後の副作用
+  final String? efficacy; // 薬は効いたか
+  final String? takingStatus; // 服用時の様子
 
   MedicationMemo({
     required this.id,
@@ -344,6 +378,9 @@ class MedicationMemo {
     required this.dateTime,
     required this.wasEffective,
     required this.memo,
+    this.sideEffect,
+    this.efficacy,
+    this.takingStatus,
   });
 
   // 保存データからメモを復元します
@@ -351,8 +388,11 @@ class MedicationMemo {
     id: json['id'],
     medicineId: json['medicineId'],
     dateTime: DateTime.parse(json['dateTime']),
-    wasEffective: json['wasEffective'],
-    memo: json['memo'],
+    wasEffective: json['wasEffective'] ?? true,
+    memo: json['memo'] ?? '',
+    sideEffect: json['sideEffect'],
+    efficacy: json['efficacy'],
+    takingStatus: json['takingStatus'],
   );
 
   // メモを保存できる形式に変換します
@@ -362,6 +402,9 @@ class MedicationMemo {
     'dateTime': dateTime.toIso8601String(),
     'wasEffective': wasEffective,
     'memo': memo,
+    'sideEffect': sideEffect,
+    'efficacy': efficacy,
+    'takingStatus': takingStatus,
   };
 
   // メモの一部を変えた新しいメモを作ります
@@ -371,6 +414,9 @@ class MedicationMemo {
     DateTime? dateTime,
     bool? wasEffective,
     String? memo,
+    String? sideEffect,
+    String? efficacy,
+    String? takingStatus,
   }) {
     return MedicationMemo(
       id: id ?? this.id,
@@ -378,6 +424,9 @@ class MedicationMemo {
       dateTime: dateTime ?? this.dateTime,
       wasEffective: wasEffective ?? this.wasEffective,
       memo: memo ?? this.memo,
+      sideEffect: sideEffect ?? this.sideEffect,
+      efficacy: efficacy ?? this.efficacy,
+      takingStatus: takingStatus ?? this.takingStatus,
     );
   }
 }
@@ -790,6 +839,12 @@ class AppState extends ChangeNotifier {
   /// メモを追加します。
   Future<void> addMemo(MedicationMemo memo) async {
     _memos.add(memo);
+    await _saveData();
+    notifyListeners();
+  }
+
+  Future<void> deleteMemo(String id) async {
+    _memos.removeWhere((m) => m.id == id);
     await _saveData();
     notifyListeners();
   }
@@ -1234,6 +1289,75 @@ class NotificationService {
   }
 }
 
+// --- 利用者画面用共通ヘッダー（設定・使い方） ---
+Widget buildMedicationUserHeader(BuildContext context) {
+  return Padding(
+    padding: const EdgeInsets.only(top: 12.0, left: 16.0, right: 16.0, bottom: 12.0),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        OutlinedButton.icon(
+          onPressed: () {},
+          style: OutlinedButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: const Color(0xFF003D29),
+            side: BorderSide(color: const Color(0xFF003D29).withValues(alpha: 0.5)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          ),
+          icon: const Icon(Icons.settings, size: 18),
+          label: const Text('設定'),
+        ),
+        PopupMenuButton<String>(
+          color: Colors.white,
+          surfaceTintColor: Colors.white,
+          onSelected: (String value) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                backgroundColor: const Color(0xFF003D29),
+                content: Text('$value が選択されました', style: const TextStyle(color: Colors.white)),
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          },
+          itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+            const PopupMenuItem<String>(
+              value: '使い方１',
+              child: Text('使い方１', style: TextStyle(color: Color(0xFF003D29))),
+            ),
+            const PopupMenuItem<String>(
+              value: '使い方２',
+              child: Text('使い方２', style: TextStyle(color: Color(0xFF003D29))),
+            ),
+            const PopupMenuItem<String>(
+              value: '使い方３',
+              child: Text('使い方３', style: TextStyle(color: Color(0xFF003D29))),
+            ),
+          ],
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16.0),
+              border: Border.all(color: const Color(0xFF003D29).withValues(alpha: 0.5)),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.help_outline, size: 18, color: Color(0xFF003D29)),
+                SizedBox(width: 6),
+                Text('使い方', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF003D29))),
+                SizedBox(width: 4),
+                Icon(Icons.arrow_drop_down, size: 18, color: Color(0xFF003D29)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// アプリを開いて最初に表示される「服薬管理」画面です。
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -1249,14 +1373,37 @@ class HomeScreen extends StatelessWidget {
     // 日付を「2024年12月1日」のような日本語形式に変換する準備です。
     final dateFormatter = DateFormat('yyyy年M月d日', 'ja_JP');
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const LoginScreen(
+                appName: '服薬管理',
+                originalHome: HomeScreen(),
+              ),
+            ),
+          );
+        }
+      },
+      child: Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
         title: const Text(
-          '服薬管理', // 画面のタイトル
-          style: TextStyle(fontWeight: FontWeight.bold),
+          '服薬管理',
+          style: TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontSize: 20.0,
+            fontWeight: FontWeight.bold,
+          ),
         ),
+        toolbarHeight: 56.0,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
       ),
       body: Container(
         width: double.infinity,
@@ -1268,74 +1415,92 @@ class HomeScreen extends StatelessWidget {
             colors: [Color(0xFFFFFFFF), Color(0xFFBFFFDF)],
           ),
         ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 12.0, right: 16.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      OutlinedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const AddMedicineScreen(),
-                            ),
-                          );
-                        },
-                        style: OutlinedButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(2),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              buildMedicationUserHeader(context),
+              Padding(
+                padding: const EdgeInsets.only(top: 0.0, right: 16.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AddMedicineScreen(),
                           ),
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 5,
-                            horizontal: 5,
-                          ),
-                        ),
-                        child: const Text(
-                          '薬を追加',
-                          style: TextStyle(fontSize: 14),
+                        );
+                      },
+                      icon: const Icon(Icons.add_circle, size: 18, color: Colors.white),
+                      label: const Text(
+                        '薬を追加',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      OutlinedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const GraphScreen(),
-                            ),
-                          );
-                        },
-                        style: OutlinedButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 5,
-                            horizontal: 5,
-                          ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF00796B),
+                        foregroundColor: Colors.white,
+                        elevation: 2,
+                        shadowColor: Colors.black26,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                        child: const Text(
-                          'グラフ',
-                          style: TextStyle(fontSize: 14),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                          horizontal: 12,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        onPressed: () => appState.refresh(),
-                        icon: const Icon(Icons.refresh, size: 20),
-                        tooltip: 'データを更新',
-                        constraints: const BoxConstraints(),
-                        padding: EdgeInsets.zero,
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const GraphScreen(),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.bar_chart, size: 18, color: Colors.white),
+                      label: const Text(
+                        'グラフ',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
-                    ],
-                  ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1976D2),
+                        foregroundColor: Colors.white,
+                        elevation: 2,
+                        shadowColor: Colors.black26,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                          horizontal: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      onPressed: () => appState.refresh(),
+                      icon: const Icon(Icons.refresh, size: 20),
+                      tooltip: 'データを更新',
+                      constraints: const BoxConstraints(),
+                      padding: EdgeInsets.zero,
+                    ),
+                  ],
                 ),
+              ),
                 Padding(
                   padding: const EdgeInsets.only(
                     top: 8.0,
@@ -1565,30 +1730,6 @@ class HomeScreen extends StatelessWidget {
                         },
                         child: const Text('服薬メモ'),
                       ),
-                      const SizedBox(height: 8),
-                      ElevatedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const HeatmapScreen(),
-                            ),
-                          );
-                        },
-                        child: const Text('お薬ヒートマップ'),
-                      ),
-                      const SizedBox(height: 8),
-                      ElevatedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const AdminMenuScreen(),
-                            ),
-                          );
-                        },
-                        child: const Text('管理者メニュー'),
-                      ),
                     ],
                   ),
                 ),
@@ -1735,7 +1876,22 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('薬を追加'), backgroundColor: Colors.white),
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: const Text(
+          '薬を追加',
+          style: TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontSize: 20.0,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        toolbarHeight: 56.0,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
+      ),
       body: Container(
         width: double.infinity,
         height: double.infinity,
@@ -1748,9 +1904,15 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
         ),
         child: Form(
           key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                buildMedicationUserHeader(context),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
               // 服用者名を入力するフィールド
               TextFormField(
                 controller: _userNameController,
@@ -1961,7 +2123,11 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                 ),
                 child: const Text('保存', style: TextStyle(fontSize: 18)),
               ),
-            ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2188,9 +2354,21 @@ class _EditMedicineScreenState extends State<EditMedicineScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('薬を編集'),
+        title: const Text(
+          '薬を編集',
+          style: TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontSize: 20.0,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        toolbarHeight: 56.0,
         backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
         actions: [
           IconButton(
             icon: const Icon(Icons.delete, color: Colors.red),
@@ -2210,9 +2388,15 @@ class _EditMedicineScreenState extends State<EditMedicineScreen> {
         ),
         child: Form(
           key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                buildMedicationUserHeader(context),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
               // 服用者名
               TextFormField(
                 controller: _userNameController,
@@ -2519,7 +2703,11 @@ class _EditMedicineScreenState extends State<EditMedicineScreen> {
                   child: const Text('この薬を削除', style: TextStyle(fontSize: 16)),
                 ),
               ),
-            ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2531,7 +2719,9 @@ class _EditMedicineScreenState extends State<EditMedicineScreen> {
 /// 服用実績をグラフで可視化する画面
 /// 服薬の推移を「グラフ」で確認するための画面です。
 class GraphScreen extends StatefulWidget {
-  const GraphScreen({super.key});
+  final bool showAppBar;
+  final VoidCallback? onBack;
+  const GraphScreen({super.key, this.showAppBar = true, this.onBack});
 
   @override
   State<GraphScreen> createState() => _GraphScreenState();
@@ -2621,71 +2811,120 @@ class _GraphScreenState extends State<GraphScreen> {
     final startDate = endDate.subtract(Duration(days: days - 1));
     final records = appState.getRecordsInRange(startDate, endDate);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('服用グラフ'), backgroundColor: Colors.white),
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFFFFFFF), Color(0xFFBFFFDF)],
-          ),
-        ),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            // 期間選択
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _PeriodButton(
-                  label: '1週間',
-                  isSelected: _selectedPeriod == '1週間',
-                  onTap: () => setState(() => _selectedPeriod = '1週間'),
-                ),
-                const SizedBox(width: 8),
-                _PeriodButton(
-                  label: '1ヶ月',
-                  isSelected: _selectedPeriod == '1ヶ月',
-                  onTap: () => setState(() => _selectedPeriod = '1ヶ月'),
-                ),
-                const SizedBox(width: 8),
-                _PeriodButton(
-                  label: '3ヶ月',
-                  isSelected: _selectedPeriod == '3ヶ月',
-                  onTap: () => setState(() => _selectedPeriod = '3ヶ月'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-
-            // 定時薬の服用時間グラフ
-            const Divider(thickness: 1),
-            const Center(
-              child: Text(
-                '定時薬の服用時間',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildScheduledMedicineChart(appState, records, startDate, days),
-            const SizedBox(height: 32),
-
-            // 頓服薬の服用量グラフ
-            const Divider(thickness: 1),
-            const Center(
-              child: Text(
-                '頓服薬の服用量',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildAsNeededMedicineChart(appState, records, startDate, days),
-          ],
+    final bodyContent = Container(
+      width: double.infinity,
+      height: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFFFFF), Color(0xFFBFFFDF)],
         ),
       ),
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          if (widget.showAppBar) buildMedicationUserHeader(context),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!widget.showAppBar) ...[
+                  Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back, color: Color(0xFF003D29)),
+                        onPressed: widget.onBack,
+                      ),
+                      const Text(
+                        '服用グラフ',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF003D29),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                // 期間選択
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _PeriodButton(
+                      label: '1週間',
+                      isSelected: _selectedPeriod == '1週間',
+                      onTap: () => setState(() => _selectedPeriod = '1週間'),
+                    ),
+                    const SizedBox(width: 8),
+                    _PeriodButton(
+                      label: '1ヶ月',
+                      isSelected: _selectedPeriod == '1ヶ月',
+                      onTap: () => setState(() => _selectedPeriod = '1ヶ月'),
+                    ),
+                    const SizedBox(width: 8),
+                    _PeriodButton(
+                      label: '3ヶ月',
+                      isSelected: _selectedPeriod == '3ヶ月',
+                      onTap: () => setState(() => _selectedPeriod = '3ヶ月'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+
+                // 定時薬の服用時間グラフ
+                const Divider(thickness: 1),
+                const Center(
+                  child: Text(
+                    '定時薬の服用時間',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _buildScheduledMedicineChart(appState, records, startDate, days),
+                const SizedBox(height: 32),
+
+                // 頓服薬の服用量グラフ
+                const Divider(thickness: 1),
+                const Center(
+                  child: Text(
+                    '頓服薬の服用量',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _buildAsNeededMedicineChart(appState, records, startDate, days),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!widget.showAppBar) {
+      return bodyContent;
+    }
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: const Text(
+          '服用グラフ',
+          style: TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontSize: 20.0,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        toolbarHeight: 56.0,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
+      ),
+      body: bodyContent,
     );
   }
 
@@ -3204,9 +3443,21 @@ class _EditPastRecordsScreenState extends State<EditPastRecordsScreen> {
     });
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('過去の服薬編集'),
+        title: const Text(
+          '過去の服薬編集',
+          style: TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontSize: 20.0,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        toolbarHeight: 56.0,
         backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
       ),
       body: Container(
         width: double.infinity,
@@ -3219,9 +3470,12 @@ class _EditPastRecordsScreenState extends State<EditPastRecordsScreen> {
           ),
         ),
         child: ListView.builder(
-          itemCount: dates.length,
+          itemCount: dates.length + 1,
           itemBuilder: (context, index) {
-            final date = dates[index];
+            if (index == 0) {
+              return buildMedicationUserHeader(context);
+            }
+            final date = dates[index - 1];
             final dateOnly = DateTime(date.year, date.month, date.day);
 
             // その日の服薬記録を取得
@@ -3548,329 +3802,6 @@ class _EditPastRecordsScreenState extends State<EditPastRecordsScreen> {
   }
 }
 
-/// お薬ヒートマップ画面
-/// 服薬状況をヒートマップ形式で可視化する画面
-/// 服薬の「継続状況」をカレンダー形式（ヒートマップ）で視覚化する画面です。
-class HeatmapScreen extends StatefulWidget {
-  const HeatmapScreen({super.key});
-
-  @override
-  State<HeatmapScreen> createState() => _HeatmapScreenState();
-}
-
-class _HeatmapScreenState extends State<HeatmapScreen> {
-  String? _selectedMedicineId;
-  DateTime _baseDate = DateTime.now(); // 表示の基準日（この日を含む過去7日間を表示）
-
-  @override
-  void initState() {
-    super.initState();
-    // 初期状態で最初の薬を選択
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final appState = Provider.of<AppState>(context, listen: false);
-      if (appState.medicines.isNotEmpty) {
-        setState(() {
-          _selectedMedicineId = appState.medicines.first.id;
-        });
-      }
-    });
-  }
-
-  /// 服薬量から数値を抽出するヘルパーメソッド
-  double _extractDosage(String dosageStr) {
-    // 数字以外の文字を除去して数値に変換
-    final numberStr = dosageStr.replaceAll(RegExp(r'[^0-9.]'), '');
-    if (numberStr.isEmpty) return 1.0; // 数字が含まれない場合は1.0とする
-    return double.tryParse(numberStr) ?? 1.0;
-  }
-
-  /// 指定された日時（30分枠）の服薬量を計算
-  double _calculateDosageForSlot(
-    List<MedicationRecord> records,
-    DateTime date,
-    int hour,
-    int minute,
-    Medicine medicine,
-  ) {
-    double totalDosage = 0.0;
-    final slotStart = DateTime(date.year, date.month, date.day, hour, minute);
-    final slotEnd = slotStart.add(const Duration(minutes: 30));
-
-    for (final record in records) {
-      if (!record.isCompleted) continue;
-
-      // 実際の服薬時刻を使用、なければ予定時刻を使用
-      DateTime? recordTime = record.actualTime;
-      if (recordTime == null && record.scheduledTime != null) {
-        recordTime = DateTime(
-          record.date.year,
-          record.date.month,
-          record.date.day,
-          record.scheduledTime!.hour,
-          record.scheduledTime!.minute,
-        );
-      } else if (recordTime == null) {
-        // 時刻情報がない場合はスキップ（通常ありえない）
-        continue;
-      }
-
-      // この枠内に含まれるか判定
-      if (recordTime.isAfter(slotStart.subtract(const Duration(seconds: 1))) &&
-          recordTime.isBefore(slotEnd)) {
-        if (medicine.type == MedicineType.scheduled) {
-          // 定時薬の場合は服薬量文字列から数値を抽出
-          totalDosage += _extractDosage(medicine.dosage);
-        } else {
-          // 頓服薬の場合は記録された数量を使用
-          totalDosage += record.quantity;
-        }
-      }
-    }
-
-    return totalDosage;
-  }
-
-  /// 錠数に応じた色を取得
-  Color _getColorForDosage(double dosage) {
-    if (dosage <= 0) return Colors.grey[200]!;
-    if (dosage <= 1.0) return Colors.yellow;
-    if (dosage <= 2.0) return Colors.orange;
-    if (dosage <= 3.0) return Colors.red;
-    return Colors.purple; // 4錠以上
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final appState = Provider.of<AppState>(context);
-    final medicines = appState.medicines;
-    final dateFormatter = DateFormat('M/d(E)', 'ja_JP');
-
-    // 表示する日付リスト（過去7日間、古い順）
-    final dates =
-        List.generate(7, (index) {
-          return _baseDate.subtract(Duration(days: index));
-        }).reversed.toList();
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('お薬ヒートマップ'),
-        backgroundColor: Colors.white,
-      ),
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFFFFFFF), Color(0xFFBFFFDF)],
-          ),
-        ),
-        child: Column(
-          children: [
-            // 薬選択エリア
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: DropdownButtonFormField<String>(
-                value: _selectedMedicineId,
-                decoration: const InputDecoration(
-                  labelText: '薬を選択',
-                  border: OutlineInputBorder(),
-                ),
-                items:
-                    medicines.map((medicine) {
-                      return DropdownMenuItem(
-                        value: medicine.id,
-                        child: Text(medicine.name),
-                      );
-                    }).toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _selectedMedicineId = value;
-                  });
-                },
-              ),
-            ),
-
-            // 凡例
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildLegendItem('0錠', Colors.grey[200]!),
-                  _buildLegendItem('1錠', Colors.yellow),
-                  _buildLegendItem('2錠', Colors.orange),
-                  _buildLegendItem('3錠', Colors.red),
-                  _buildLegendItem('4錠~', Colors.purple),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // ヒートマップ
-            Expanded(
-              child:
-                  _selectedMedicineId == null
-                      ? const Center(child: Text('薬を選択してください'))
-                      : LayoutBuilder(
-                        builder: (context, constraints) {
-                          final timeLabelWidth = 50.0;
-                          final tileWidth =
-                              (constraints.maxWidth - timeLabelWidth) / 7;
-
-                          return SingleChildScrollView(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // 時間ラベル列
-                                SizedBox(
-                                  width: timeLabelWidth,
-                                  child: Column(
-                                    children: [
-                                      const SizedBox(height: 40), // ヘッダー分のスペース
-                                      ...List.generate(48, (index) {
-                                        final hour = index ~/ 2;
-                                        final minute = (index % 2) * 30;
-                                        if (minute == 0) {
-                                          return SizedBox(
-                                            height: 60, // 1時間分（30分x2）の高さ
-                                            child: Center(
-                                              child: Text(
-                                                '$hour:00',
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                        return const SizedBox.shrink();
-                                      }),
-                                    ],
-                                  ),
-                                ),
-
-                                // ヒートマップ本体
-                                Expanded(
-                                  child: Row(
-                                    children:
-                                        dates.map((date) {
-                                          final medicine =
-                                              appState.getMedicineById(
-                                                _selectedMedicineId!,
-                                              )!;
-                                          // その日の記録を取得
-                                          final records =
-                                              appState.records.where((r) {
-                                                return r.medicineId ==
-                                                        _selectedMedicineId &&
-                                                    r.date.year == date.year &&
-                                                    r.date.month ==
-                                                        date.month &&
-                                                    r.date.day == date.day;
-                                              }).toList();
-
-                                          return SizedBox(
-                                            width: tileWidth,
-                                            child: Column(
-                                              children: [
-                                                // 日付ヘッダー
-                                                Container(
-                                                  height: 40,
-                                                  alignment: Alignment.center,
-                                                  decoration: BoxDecoration(
-                                                    border: Border(
-                                                      bottom: BorderSide(
-                                                        color:
-                                                            Colors.grey[300]!,
-                                                      ),
-                                                      right: BorderSide(
-                                                        color:
-                                                            Colors.grey[300]!,
-                                                      ),
-                                                    ),
-                                                    color: Colors.grey[50],
-                                                  ),
-                                                  child: Text(
-                                                    dateFormatter.format(date),
-                                                    style: const TextStyle(
-                                                      fontSize: 10,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                                    textAlign: TextAlign.center,
-                                                  ),
-                                                ),
-
-                                                // 30分ごとのタイル
-                                                ...List.generate(48, (index) {
-                                                  final hour = index ~/ 2;
-                                                  final minute =
-                                                      (index % 2) * 30;
-                                                  final dosage =
-                                                      _calculateDosageForSlot(
-                                                        records,
-                                                        date,
-                                                        hour,
-                                                        minute,
-                                                        medicine,
-                                                      );
-
-                                                  return Container(
-                                                    height: 30, // 30分枠の高さ
-                                                    decoration: BoxDecoration(
-                                                      color: _getColorForDosage(
-                                                        dosage,
-                                                      ),
-                                                      border: Border(
-                                                        bottom: BorderSide(
-                                                          color:
-                                                              Colors.grey[300]!,
-                                                        ),
-                                                        right: BorderSide(
-                                                          color:
-                                                              Colors.grey[300]!,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  );
-                                                }),
-                                              ],
-                                            ),
-                                          );
-                                        }).toList(),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLegendItem(String label, Color color) {
-    return Row(
-      children: [
-        Container(
-          width: 16,
-          height: 16,
-          decoration: BoxDecoration(
-            color: color,
-            border: Border.all(color: Colors.grey),
-          ),
-        ),
-        const SizedBox(width: 4),
-        Text(label, style: const TextStyle(fontSize: 12)),
-      ],
-    );
-  }
-}
 
 /// 服薬メモ画面
 /// 服薬に関するメモを記録する画面
@@ -3946,16 +3877,21 @@ class _MedicationMemoScreenState extends State<MedicationMemoScreen> {
     final medicines = appState.medicines;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
         title: const Text(
           '服薬メモ',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontSize: 20.0,
+            fontWeight: FontWeight.bold,
+          ),
         ),
+        toolbarHeight: 56.0,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
         actions: [
           TextButton(
             onPressed: () {
@@ -3980,16 +3916,16 @@ class _MedicationMemoScreenState extends State<MedicationMemoScreen> {
             colors: [Color(0xFFFFFFFF), Color(0xFFBFFFDF)],
           ),
         ),
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // メモ入力フォーム
-              Expanded(
-                child: Form(
-                  key: _formKey,
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                buildMedicationUserHeader(context),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // 薬の選択
                       const Text(
@@ -4100,8 +4036,8 @@ class _MedicationMemoScreenState extends State<MedicationMemoScreen> {
                     ],
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -4151,7 +4087,22 @@ class _PastMemosScreenState extends State<PastMemosScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('過去のメモ'), backgroundColor: Colors.white),
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: const Text(
+          '過去のメモ',
+          style: TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontSize: 20.0,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        toolbarHeight: 56.0,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
+      ),
       body: Container(
         width: double.infinity,
         height: double.infinity,
@@ -4165,6 +4116,7 @@ class _PastMemosScreenState extends State<PastMemosScreen> {
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
+            buildMedicationUserHeader(context),
             // 新規メモ入力エリア
             Card(
               margin: const EdgeInsets.all(16),
@@ -4445,7 +4397,9 @@ class _PastMemosScreenState extends State<PastMemosScreen> {
 /// 管理者用の服薬メモ管理画面
 /// 利用者ごとにメモを記録・確認できます。
 class AdminMemosScreen extends StatefulWidget {
-  const AdminMemosScreen({super.key});
+  final bool showAppBar;
+  final VoidCallback? onBack;
+  const AdminMemosScreen({super.key, this.showAppBar = true, this.onBack});
 
   @override
   State<AdminMemosScreen> createState() => _AdminMemosScreenState();
@@ -4459,9 +4413,33 @@ class _AdminMemosScreenState extends State<AdminMemosScreen> {
   // 入力用
   String? _inputUserName;
   String? _inputMedicineId;
+  String _selectedEfficacy = '◎ しっかり効いた';
+  String _selectedSideEffect = '副作用なし（安定）';
+  String _selectedTakingStatus = '自発的に定時服用';
   final TextEditingController _memoController = TextEditingController();
   DateTime _inputDateTime = DateTime.now();
-  bool _wasEffective = true;
+
+  static const List<String> _efficacies = [
+    '◎ しっかり効いた',
+    '◯ 効果あり',
+    '△ 効果が薄い',
+    '？ 様子見/未確認',
+  ];
+
+  static const List<String> _sideEffects = [
+    '副作用なし（安定）',
+    '強い眠気・傾眠',
+    'ふらつき・立ちくらみ',
+    '胃部不快・吐き気',
+    '口渇・手の震え',
+    '落ち着きのなさ（アカシジア等）',
+  ];
+
+  static const List<String> _takingStatuses = [
+    '自発的に定時服用',
+    '声かけで服用',
+    '飲み渋り・拒否あり',
+  ];
 
   final dateFormatter = DateFormat('yyyy年M月d日 HH:mm', 'ja_JP');
 
@@ -4478,53 +4456,532 @@ class _AdminMemosScreenState extends State<AdminMemosScreen> {
 
     // ユニークな利用者名のリストを取得
     final allUserNames = medicines.map((m) => m.userName).toSet().toList();
+    if (allUserNames.isEmpty) {
+      allUserNames.addAll(['田中 太郎', '佐藤 花子', '鈴木 一郎', '髙橋 美咲']);
+    }
 
     // フィルタリングされたメモを取得
     List<MedicationMemo> filteredMemos = appState.getAllMemos();
     if (_selectedUserName != null) {
-      // 特定の利用者に紐づく薬のリストを取得
-      final userMedicineIds =
-          medicines
-              .where((m) => m.userName == _selectedUserName)
-              .map((m) => m.id)
-              .toSet();
-      filteredMemos =
-          filteredMemos
-              .where((memo) => userMedicineIds.contains(memo.medicineId))
-              .toList();
+      final userMedicineIds = medicines
+          .where((m) => m.userName == _selectedUserName)
+          .map((m) => m.id)
+          .toSet();
+      filteredMemos = filteredMemos
+          .where((memo) => userMedicineIds.contains(memo.medicineId))
+          .toList();
 
       if (_selectedMedicineId != null) {
-        filteredMemos =
-            filteredMemos
-                .where((memo) => memo.medicineId == _selectedMedicineId)
-                .toList();
+        filteredMemos = filteredMemos
+            .where((memo) => memo.medicineId == _selectedMedicineId)
+            .toList();
       }
     } else if (_selectedMedicineId != null) {
-      filteredMemos =
-          filteredMemos
-              .where((memo) => memo.medicineId == _selectedMedicineId)
-              .toList();
+      filteredMemos = filteredMemos
+          .where((memo) => memo.medicineId == _selectedMedicineId)
+          .toList();
     }
 
     // 日付の新しい順にソート
     filteredMemos.sort((a, b) => b.dateTime.compareTo(a.dateTime));
 
     // 入力エリア用の薬リスト（選択された利用者に絞り込む）
-    final inputMedicines =
-        _inputUserName == null
-            ? <Medicine>[]
-            : medicines.where((m) => m.userName == _inputUserName).toList();
+    final inputMedicines = _inputUserName == null
+        ? <Medicine>[]
+        : medicines.where((m) => m.userName == _inputUserName).toList();
 
     // フィルターエリア用の薬リスト
-    final filterMedicines =
-        _selectedUserName == null
-            ? medicines
-            : medicines.where((m) => m.userName == _selectedUserName).toList();
+    final filterMedicines = _selectedUserName == null
+        ? medicines
+        : medicines.where((m) => m.userName == _selectedUserName).toList();
+
+    final bodyContent = ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        if (widget.showAppBar)
+          buildMedicationUserHeader(context)
+        else
+          Padding(
+            padding: const EdgeInsets.only(top: 8, left: 8, right: 16, bottom: 4),
+            child: Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.arrow_back, color: Color(0xFF003D29)),
+                  onPressed: widget.onBack ?? () => Navigator.pop(context),
+                ),
+                const Text(
+                  '【管理】服薬メモ (閲覧/代理記録)',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF003D29),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        // 新規メモ入力エリア（管理者用）
+        Card(
+          margin: const EdgeInsets.all(16),
+          color: Colors.white,
+          elevation: 3,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: const [
+                    Icon(Icons.edit_note, color: Color(0xFF003D29)),
+                    SizedBox(width: 8),
+                    Text(
+                      '服薬メモを記録する',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: Color(0xFF003D29),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                // 利用者の選択
+                DropdownButtonFormField<String>(
+                  value: _inputUserName,
+                  decoration: const InputDecoration(
+                    labelText: 'メモ対象者',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                    prefixIcon: Icon(Icons.person),
+                  ),
+                  items: allUserNames
+                      .map(
+                        (name) => DropdownMenuItem(
+                          value: name,
+                          child: Text(name),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (val) {
+                    setState(() {
+                      _inputUserName = val;
+                      _inputMedicineId = null;
+                    });
+                  },
+                ),
+                const SizedBox(height: 16),
+                // 薬の選択
+                DropdownButtonFormField<String>(
+                  value: _inputMedicineId,
+                  decoration: const InputDecoration(
+                    labelText: '対象のお薬',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                    prefixIcon: Icon(Icons.medication),
+                  ),
+                  items: inputMedicines.isEmpty
+                      ? [
+                          const DropdownMenuItem(
+                            value: 'default_med',
+                            child: Text('定期処方薬 / 頓服薬'),
+                          ),
+                        ]
+                      : inputMedicines
+                          .map(
+                            (m) => DropdownMenuItem(
+                              value: m.id,
+                              child: Text(m.name),
+                            ),
+                          )
+                          .toList(),
+                  onChanged: (val) => setState(() => _inputMedicineId = val),
+                ),
+                const SizedBox(height: 16),
+
+                // 薬は効いたか
+                const Text(
+                  '薬は効いたか（効果の判定）',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: _efficacies.map((e) {
+                    final isSelected = _selectedEfficacy == e;
+                    return ChoiceChip(
+                      label: Text(
+                        e,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isSelected ? Colors.white : Colors.black87,
+                        ),
+                      ),
+                      selected: isSelected,
+                      selectedColor: const Color(0xFF003D29),
+                      onSelected: (val) {
+                        if (val) setState(() => _selectedEfficacy = e);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+
+                // 服用後の副作用
+                DropdownButtonFormField<String>(
+                  value: _selectedSideEffect,
+                  decoration: const InputDecoration(
+                    labelText: '服用後の副作用',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: _sideEffects
+                      .map(
+                        (s) => DropdownMenuItem(
+                          value: s,
+                          child: Text(s, style: const TextStyle(fontSize: 13)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) setState(() => _selectedSideEffect = val);
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // 服用時の様子
+                const Text(
+                  '服用時の様子',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: _takingStatuses.map((t) {
+                    final isSelected = _selectedTakingStatus == t;
+                    return ChoiceChip(
+                      label: Text(
+                        t,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isSelected ? Colors.white : Colors.black87,
+                        ),
+                      ),
+                      selected: isSelected,
+                      selectedColor: const Color(0xFF003D29),
+                      onSelected: (val) {
+                        if (val) setState(() => _selectedTakingStatus = t);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+
+                // メモ本文
+                TextField(
+                  controller: _memoController,
+                  decoration: const InputDecoration(
+                    labelText: '補足メモ（任意）',
+                    border: OutlineInputBorder(),
+                    hintText: '例：医師・家族への連絡事項など',
+                  ),
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 16),
+
+                // 日時編集 ＆ 保存ボタン
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final pickedDate = await showDatePicker(
+                            context: context,
+                            initialDate: _inputDateTime,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime.now().add(
+                              const Duration(days: 365),
+                            ),
+                          );
+                          if (pickedDate != null) {
+                            if (!context.mounted) return;
+                            final pickedTime = await showTimePicker(
+                              context: context,
+                              initialTime: TimeOfDay.fromDateTime(
+                                _inputDateTime,
+                              ),
+                            );
+                            if (pickedTime != null) {
+                              setState(() {
+                                _inputDateTime = DateTime(
+                                  pickedDate.year,
+                                  pickedDate.month,
+                                  pickedDate.day,
+                                  pickedTime.hour,
+                                  pickedTime.minute,
+                                );
+                              });
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.calendar_month, size: 18),
+                        label: Text(
+                          dateFormatter.format(_inputDateTime),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        if (_inputUserName == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('服用した人を選択してください')),
+                          );
+                          return;
+                        }
+                        final targetMedicineId = _inputMedicineId ??
+                            (inputMedicines.isNotEmpty
+                                ? inputMedicines.first.id
+                                : 'default_med');
+                        final newMemo = MedicationMemo(
+                          id: DateTime.now().millisecondsSinceEpoch.toString(),
+                          medicineId: targetMedicineId,
+                          dateTime: _inputDateTime,
+                          wasEffective: _selectedEfficacy.contains('効いた') ||
+                              _selectedEfficacy.contains('効果あり'),
+                          memo: _memoController.text,
+                          sideEffect: _selectedSideEffect,
+                          efficacy: _selectedEfficacy,
+                          takingStatus: _selectedTakingStatus,
+                        );
+                        appState.addMemo(newMemo);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor: const Color(0xFF003D29),
+                            content: Text('$_inputUserName の服薬メモを保存しました'),
+                          ),
+                        );
+                        setState(() {
+                          _memoController.clear();
+                          _inputDateTime = DateTime.now();
+                        });
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF003D29),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
+                      ),
+                      icon: const Icon(Icons.save, size: 18),
+                      label: const Text('保存する'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Divider(),
+        const SizedBox(height: 8),
+
+        // 絞り込み表示セクション
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  value: _selectedUserName,
+                  decoration: const InputDecoration(
+                    labelText: '利用者で絞り込む',
+                    isDense: true,
+                    fillColor: Colors.white,
+                    filled: true,
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.filter_list),
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('すべての利用者'),
+                    ),
+                    ...allUserNames.map(
+                      (name) => DropdownMenuItem(
+                        value: name,
+                        child: Text(name),
+                      ),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    setState(() {
+                      _selectedUserName = val;
+                      _selectedMedicineId = null;
+                    });
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // メモリスト
+        if (filteredMemos.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(
+              child: Text(
+                '記録されたメモはありません',
+                style: TextStyle(fontSize: 14, color: Colors.grey),
+              ),
+            ),
+          )
+        else
+          ...filteredMemos.map((memo) {
+            final medicine = appState.getMedicineById(memo.medicineId);
+            final userName = medicine?.userName ?? _selectedUserName ?? '登録利用者';
+            final medName = medicine?.name ?? '処方薬';
+
+            return Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 6,
+              ),
+              child: Card(
+                margin: EdgeInsets.zero,
+                color: Colors.white.withValues(alpha: 0.95),
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.person, size: 18, color: Colors.blueGrey),
+                              const SizedBox(width: 4),
+                              Text(
+                                '$userName（$medName）',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ],
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
+                            onPressed: () {
+                              appState.deleteMemo(memo.id);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('メモを削除しました')),
+                              );
+                            },
+                            tooltip: '削除',
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF003D29).withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: const Color(0xFF003D29).withValues(alpha: 0.4)),
+                            ),
+                            child: Text(
+                              memo.efficacy ?? (memo.wasEffective ? '効果あり' : '未確認'),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF003D29),
+                              ),
+                            ),
+                          ),
+                          if (memo.sideEffect != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                memo.sideEffect!,
+                                style: const TextStyle(fontSize: 11, color: Colors.deepOrange),
+                              ),
+                            ),
+                          if (memo.takingStatus != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.blueGrey.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                memo.takingStatus!,
+                                style: const TextStyle(fontSize: 11, color: Colors.blueGrey),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (memo.memo.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          memo.memo,
+                          style: const TextStyle(fontSize: 13, color: Colors.black87),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Text(
+                        dateFormatter.format(memo.dateTime),
+                        style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+        const SizedBox(height: 40),
+      ],
+    );
+
+    if (!widget.showAppBar) {
+      return bodyContent;
+    }
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('【管理】服用メモ'),
+        title: const Text(
+          '【管理】服用メモ',
+          style: TextStyle(
+            color: Color(0xFF003D29),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         backgroundColor: Colors.white,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF003D29)),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: Container(
         width: double.infinity,
@@ -4533,350 +4990,10 @@ class _AdminMemosScreenState extends State<AdminMemosScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFFFFFFF), Color(0xFFE3F2FD)], // 管理者用は少し色を変える（青系）
+            colors: [Color(0xFFFFFFFF), Color(0xFFBFFFDF)],
           ),
         ),
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            // 新規メモ入力エリア（管理者用）
-            Card(
-              margin: const EdgeInsets.all(16),
-              color: Colors.white,
-              elevation: 4,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      '服用メモを代理記録する',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: Colors.blueAccent,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    // 利用者の選択
-                    DropdownButtonFormField<String>(
-                      value: _inputUserName,
-                      decoration: const InputDecoration(
-                        labelText: '服用した人を選択',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                        prefixIcon: Icon(Icons.person_outline),
-                      ),
-                      items:
-                          allUserNames
-                              .map(
-                                (name) => DropdownMenuItem(
-                                  value: name,
-                                  child: Text(name),
-                                ),
-                              )
-                              .toList(),
-                      onChanged: (val) {
-                        setState(() {
-                          _inputUserName = val;
-                          _inputMedicineId = null; // 人を変えたら薬もリセット
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    // 薬の選択
-                    DropdownButtonFormField<String>(
-                      value: _inputMedicineId,
-                      decoration: const InputDecoration(
-                        labelText: '薬を選択',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                      items:
-                          inputMedicines
-                              .map(
-                                (m) => DropdownMenuItem(
-                                  value: m.id,
-                                  child: Text(m.name),
-                                ),
-                              )
-                              .toList(),
-                      onChanged:
-                          (val) => setState(() => _inputMedicineId = val),
-                    ),
-                    const SizedBox(height: 12),
-                    // メモ本文
-                    TextField(
-                      controller: _memoController,
-                      decoration: const InputDecoration(
-                        labelText: '服用後の様子・メモ',
-                        border: OutlineInputBorder(),
-                        hintText: '例：元気に過ごしている',
-                      ),
-                      maxLines: 2,
-                    ),
-                    const SizedBox(height: 12),
-                    // 日時編集
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              final pickedDate = await showDatePicker(
-                                context: context,
-                                initialDate: _inputDateTime,
-                                firstDate: DateTime(2020),
-                                lastDate: DateTime.now().add(
-                                  const Duration(days: 365),
-                                ),
-                              );
-                              if (pickedDate != null) {
-                                if (!context.mounted) return;
-                                final pickedTime = await showTimePicker(
-                                  context: context,
-                                  initialTime: TimeOfDay.fromDateTime(
-                                    _inputDateTime,
-                                  ),
-                                );
-                                if (pickedTime != null) {
-                                  setState(() {
-                                    _inputDateTime = DateTime(
-                                      pickedDate.year,
-                                      pickedDate.month,
-                                      pickedDate.day,
-                                      pickedTime.hour,
-                                      pickedTime.minute,
-                                    );
-                                  });
-                                }
-                              }
-                            },
-                            icon: const Icon(Icons.calendar_month, size: 18),
-                            label: Text(dateFormatter.format(_inputDateTime)),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ChoiceChip(
-                          label: Text(_wasEffective ? '効いた' : '未確認'),
-                          selected: _wasEffective,
-                          onSelected:
-                              (val) => setState(() => _wasEffective = val),
-                          selectedColor: Colors.green[100],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      onPressed: () {
-                        if (_inputUserName == null) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('服用した人を選択してください')),
-                          );
-                          return;
-                        }
-                        if (_inputMedicineId == null) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('薬を選択してください')),
-                          );
-                          return;
-                        }
-                        if (_memoController.text.isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('メモを入力してください')),
-                          );
-                          return;
-                        }
-                        final newMemo = MedicationMemo(
-                          id: DateTime.now().millisecondsSinceEpoch.toString(),
-                          medicineId: _inputMedicineId!,
-                          dateTime: _inputDateTime,
-                          wasEffective: _wasEffective,
-                          memo: _memoController.text,
-                        );
-                        appState.addMemo(newMemo);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('メモを保存しました')),
-                        );
-                        setState(() {
-                          _memoController.clear();
-                          _inputDateTime = DateTime.now();
-                        });
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blueAccent,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text('保存する'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const Divider(),
-            // 絞り込み表示セクション
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          value: _selectedUserName,
-                          decoration: const InputDecoration(
-                            labelText: '利用者で絞り込む',
-                            isDense: true,
-                            fillColor: Colors.white,
-                            filled: true,
-                            border: OutlineInputBorder(),
-                          ),
-                          items:
-                              allUserNames
-                                  .map(
-                                    (name) => DropdownMenuItem(
-                                      value: name,
-                                      child: Text(name),
-                                    ),
-                                  )
-                                  .toList(),
-                          onChanged: (val) {
-                            setState(() {
-                              _selectedUserName = val;
-                              _selectedMedicineId = null; // 利用者を変えたら薬もリセット
-                            });
-                          },
-                        ),
-                      ),
-                      if (_selectedUserName != null ||
-                          _selectedMedicineId != null) ...[
-                        const SizedBox(width: 8),
-                        IconButton(
-                          onPressed: () {
-                            setState(() {
-                              _selectedUserName = null;
-                              _selectedMedicineId = null;
-                            });
-                          },
-                          icon: const Icon(Icons.clear_all),
-                          tooltip: '絞り込みを解除',
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    value: _selectedMedicineId,
-                    decoration: const InputDecoration(
-                      labelText: '薬名で絞り込む',
-                      isDense: true,
-                      fillColor: Colors.white,
-                      filled: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    items:
-                        filterMedicines
-                            .map(
-                              (m) => DropdownMenuItem(
-                                value: m.id,
-                                child: Text(m.name),
-                              ),
-                            )
-                            .toList(),
-                    onChanged:
-                        (val) => setState(() => _selectedMedicineId = val),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            // メモリスト
-            if (filteredMemos.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: Text(
-                    '条件に一致するメモはありません',
-                    style: TextStyle(fontSize: 14, color: Colors.grey),
-                  ),
-                ),
-              )
-            else
-              ...filteredMemos.map((memo) {
-                final medicine = appState.getMedicineById(memo.medicineId);
-                return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 6,
-                  ),
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                dateFormatter.format(memo.dateTime),
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color:
-                                      memo.wasEffective
-                                          ? Colors.green[50]
-                                          : Colors.red[50],
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(
-                                    color:
-                                        memo.wasEffective
-                                            ? Colors.green
-                                            : Colors.red,
-                                    width: 0.5,
-                                  ),
-                                ),
-                                child: Text(
-                                  memo.wasEffective ? '効いた' : '未確認',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color:
-                                        memo.wasEffective
-                                            ? Colors.green[900]
-                                            : Colors.red[900],
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${medicine?.userName}：${medicine?.name ?? '不明な薬'}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                          const Divider(height: 16),
-                          Text(memo.memo, style: const TextStyle(fontSize: 14)),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            const SizedBox(height: 40),
-          ],
-        ),
+        child: bodyContent,
       ),
     );
   }
@@ -5209,9 +5326,21 @@ class RegisteredMedicinesScreen extends StatelessWidget {
     }
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('登録されている薬'),
+        title: const Text(
+          '登録されている薬',
+          style: TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontSize: 20.0,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        toolbarHeight: 56.0,
         backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
       ),
       body: Container(
         width: double.infinity,
@@ -5228,6 +5357,7 @@ class RegisteredMedicinesScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              buildMedicationUserHeader(context),
               _buildSectionHeader('現在服用の薬'),
               if (currentMedicines.isEmpty)
                 const Padding(
